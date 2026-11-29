@@ -136,8 +136,13 @@ public class ReddxxxRipper extends AbstractHTMLRipper {
             // The site's own copy of a video sits behind a Cloudflare check that RipMe cannot pass, but the
             // original on RedGIFs can be fetched, so use that when the post came from there.
             Matcher rg = REDGIFS.matcher(post.optString("source", ""));
+            String src = post.optString("source", "");
+            Matcher direct = Pattern.compile("^https?://(?:i\\.redd\\.it|i\\.imgur\\.com)/[^?#]+\\.(?:gif|mp4|gifv)$").matcher(src);
             if (rg.matches()) {
                 out.add("https://www.redgifs.com/watch/" + rg.group(1));
+            } else if (direct.matches()) {
+                // Reddit / Imgur hosted animation: the original file is public
+                out.add(src.endsWith(".gifv") ? src.substring(0, src.length() - 4) + "mp4" : src);
             } else {
                 out.add(bestVideo);
             }
@@ -220,6 +225,13 @@ public class ReddxxxRipper extends AbstractHTMLRipper {
             } catch (Exception e) {
                 logger.error("Could not get the RedGIFs video for " + url + ": " + e.getMessage());
             }
+            return;
+        }
+        if (!url.getHost().endsWith("reddxxx.com")) {
+            Map<String, String> o = new LinkedHashMap<>();
+            o.put("prefix", getPrefix(index));
+            o.put("referrer", "https://www.reddit.com/");
+            addURLToDownload(url, o);
             return;
         }
         String id = url.getPath().replaceFirst("^/", "");
