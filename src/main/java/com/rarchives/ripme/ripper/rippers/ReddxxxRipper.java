@@ -39,7 +39,9 @@ public class ReddxxxRipper extends AbstractHTMLRipper {
     private static final Logger logger = LogManager.getLogger(ReddxxxRipper.class);
 
     private static final Pattern LINK = Pattern.compile(
-            "^https?://(?:www\\.)?reddxxx\\.com/r/([A-Za-z0-9_]+)(?:/comments/([a-z0-9]+)(?:/[^/?#]*)?)?/?(?:[?#].*)?$");
+            "^https?://(?:www\\.)?reddxxx\\.com/(?:r/([A-Za-z0-9_]+)(?:/comments/([a-z0-9]+)(?:/[^/?#]*)?)?"
+                    + "|c/([A-Za-z0-9_]+))/?(?:[?#].*)?$");
+    private static final Pattern REDGIFS = Pattern.compile("^https?://[a-zA-Z0-9.]*redgifs\\.com/watch/([a-zA-Z0-9_-]+).*$");
     private static final String SITE = "https://reddxxx.com";
     private static final String[] CDNS = { "cdn7", "cdn6", "cdn5", "cdn4", "cdn3", "cdn2", "cdn1", "cdn8", "cdn9", "cdn10" };
     private static final Map<String, String> CDN_OF = new java.util.concurrent.ConcurrentHashMap<>();
@@ -67,7 +69,11 @@ public class ReddxxxRipper extends AbstractHTMLRipper {
     public String getGID(URL url) throws MalformedURLException {
         Matcher m = LINK.matcher(url.toExternalForm());
         if (!m.matches()) {
-            throw new MalformedURLException("Expected reddxxx.com/r/SUB or reddxxx.com/r/SUB/comments/ID/... - got " + url);
+            throw new MalformedURLException("Expected reddxxx.com/r/SUB, reddxxx.com/r/SUB/comments/ID/... or reddxxx.com/c/CATEGORY - got " + url);
+        }
+        if (m.group(3) != null) {
+            Matcher sub = Pattern.compile("[?&]subreddit=([A-Za-z0-9_]+)").matcher(url.toExternalForm());
+            return "c_" + m.group(3) + (sub.find() ? "_" + sub.group(1) : "");
         }
         return m.group(2) == null ? m.group(1) : m.group(1) + "_" + m.group(2);
     }
@@ -127,7 +133,14 @@ public class ReddxxxRipper extends AbstractHTMLRipper {
             }
         }
         if (bestVideo != null) {
-            out.add(bestVideo);
+            // The site's own copy of a video sits behind a Cloudflare check that RipMe cannot pass, but the
+            // original on RedGIFs can be fetched, so use that when the post came from there.
+            Matcher rg = REDGIFS.matcher(post.optString("source", ""));
+            if (rg.matches()) {
+                out.add("https://www.redgifs.com/watch/" + rg.group(1));
+            } else {
+                out.add(bestVideo);
+            }
         }
         if (out.isEmpty() && preview != null) {
             out.add(preview);
@@ -161,7 +174,7 @@ public class ReddxxxRipper extends AbstractHTMLRipper {
         List<String> out = new ArrayList<>();
         for (String id : ids) {
             // the number of the file server is settled when downloading; keep the id in the address
-            out.add("https://cdn7.reddxxx.com/" + id);
+            out.add(id.startsWith("http") ? id : "https://cdn7.reddxxx.com/" + id);
         }
         return out;
     }
@@ -196,6 +209,19 @@ public class ReddxxxRipper extends AbstractHTMLRipper {
 
     @Override
     protected void downloadURL(URL url, int index) {
+        if (url.getHost().endsWith("redgifs.com")) {
+            try {
+                String video = RedgifsRipper.getVideoURL(url);
+                sleep(1500);
+                Map<String, String> o = new LinkedHashMap<>();
+                o.put("prefix", getPrefix(index));
+                o.put("referrer", "https://www.redgifs.com/");
+                addURLToDownload(new URL(video), o);
+            } catch (Exception e) {
+                logger.error("Could not get the RedGIFs video for " + url + ": " + e.getMessage());
+            }
+            return;
+        }
         String id = url.getPath().replaceFirst("^/", "");
         String found = findServer(id);
         if (found == null) {
