@@ -191,7 +191,14 @@ class DownloadFileThread implements Runnable {
                     if (!ua.isEmpty()) {
                         huc.setRequestProperty("User-agent", ua);
                     } else if (url.getPath().toLowerCase().endsWith(".mp4")) {
-                        huc.setRequestProperty("User-agent", "curl/8.4.0");
+                        // Ask the way a browser's video player does (same-origin media request, Range from 0)
+                        huc.setRequestProperty("User-agent", AbstractRipper.USER_AGENT);
+                        huc.setRequestProperty("Accept", "*/*");
+                        huc.setRequestProperty("Accept-Language", "en-US,en;q=0.9");
+                        huc.setRequestProperty("Range", "bytes=0-");
+                        huc.setRequestProperty("Sec-Fetch-Dest", "video");
+                        huc.setRequestProperty("Sec-Fetch-Mode", "no-cors");
+                        huc.setRequestProperty("Sec-Fetch-Site", "same-origin");
                     } else {
                         huc.setRequestProperty("User-agent", AbstractRipper.USER_AGENT);
                     }
@@ -333,7 +340,9 @@ class DownloadFileThread implements Runnable {
                 }
                 // If we're resuming a download we append data to the existing file
                 OutputStream fos = null;
-                if (statusCode == 206) {
+                String contentRange = huc.getHeaderField("Content-Range");
+                boolean wholeFile = contentRange != null && contentRange.startsWith("bytes 0-");
+                if (statusCode == 206 && !wholeFile) {
                     fos = new FileOutputStream(saveAs, true);
                 } else {
                     try {
