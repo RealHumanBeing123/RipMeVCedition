@@ -270,6 +270,10 @@ public class HotleaksRipper extends AbstractHTMLRipper {
     // ---- HLS (.m3u8) videos --------------------------------------------------------------------------------
 
     private byte[] fetch(String address) throws IOException {
+        return fetch(address, 4);
+    }
+
+    private byte[] fetch(String address, int attemptsLeft) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(address).openConnection();
         c.setConnectTimeout(15000);
         c.setReadTimeout(30000);
@@ -277,6 +281,18 @@ public class HotleaksRipper extends AbstractHTMLRipper {
         c.setRequestProperty("Referer", SITE + "/");
         c.setRequestProperty("Accept", "*/*");
         int code = c.getResponseCode();
+        if (code == 429 && attemptsLeft > 0) {
+            // the site limits how fast playlists may be asked for: wait and try again
+            c.disconnect();
+            logger.info("The site asked us to slow down (429); waiting 20 seconds");
+            try {
+                Thread.sleep(20000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IOException("Interrupted");
+            }
+            return fetch(address, attemptsLeft - 1);
+        }
         if (code != 200) {
             throw new IOException("HTTP " + code + " for " + address);
         }
@@ -315,6 +331,7 @@ public class HotleaksRipper extends AbstractHTMLRipper {
     }
 
     private void saveStream(URL playlistUrl, int index) throws Exception {
+        sleep(2500);
         String playlistAddress = playlistUrl.toExternalForm();
         String text = new String(fetch(playlistAddress), StandardCharsets.UTF_8);
         // a master playlist lists versions: take the biggest
@@ -372,7 +389,8 @@ public class HotleaksRipper extends AbstractHTMLRipper {
         byte[] key = keyUri == null ? null : fetch(keyUri);
         String id = playlistUrl.getPath().replaceAll("^.*/", "").replace(".m3u8", "");
         File target = new File(getWorkingDir(), getPrefix(index) + id + (mapUri != null ? ".mp4" : ".ts"));
-        if (target.exists() && target.length() > 0) {
+        File converted = new File(target.getPath().replaceAll("\\.ts$", ".mp4"));
+        if ((target.exists() && target.length() > 0) || (converted.exists() && converted.length() > 0)) {
             logger.info("Already saved " + target.getName());
             return;
         }
@@ -412,5 +430,29 @@ public class HotleaksRipper extends AbstractHTMLRipper {
             throw new IOException("Could not rename " + part.getName());
         }
         logger.info("[+] Saved " + target.getName());
+        if (target.getName().endsWith(".ts")) {
+            remuxToMp4(target);
+        }
+    }
+
+    /** If ffmpeg is installed, turn the .ts into an .mp4 (no re-encoding) so that every player opens it. */
+    private void remuxToMp4(File ts) {
+        File mp4 = new File(ts.getPath().replaceAll("\\.ts$", ".mp4"));
+        try {
+            Process p = new ProcessBuilder("ffmpeg", "-y", "-loglevel", "error", "-i", ts.getPath(), "-c", "copy",
+                    mp4.getPath()).redirectErrorStream(true).start();
+            p.getInputStream().readAllBytes();
+            if (p.waitFor() == 0 && mp4.length() > 0) {
+                ts.delete();
+                logger.info("Converted to " + mp4.getName());
+            } else {
+                mp4.delete();
+                logger.info("ffmpeg could not convert " + ts.getName() + "; keeping the .ts file");
+            }
+        } catch (IOException e) {
+            logger.info("ffmpeg is not installed; keeping the .ts file (VLC plays it)");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 }
