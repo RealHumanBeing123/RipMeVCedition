@@ -183,6 +183,18 @@ class DownloadFileThread implements Runnable {
                     // a web browser but don't behave like one. A plain command-line client identity is let
                     // through (verified with curl), so use that.
                     huc.setRequestProperty("User-agent", "curl/8.4.0");
+                } else if (host.equals("picazor.com") || host.endsWith(".picazor.com")) {
+                    // Picazor's Cloudflare lets pictures through but challenges videos. A user agent copied
+                    // from the browser (setting picazor.useragent, together with the browser's cf_clearance
+                    // cookie) is used when given; otherwise try the plain command-line identity for videos.
+                    String ua = com.rarchives.ripme.utils.Utils.getConfigString("picazor.useragent", "").trim();
+                    if (!ua.isEmpty()) {
+                        huc.setRequestProperty("User-agent", ua);
+                    } else if (url.getPath().toLowerCase().endsWith(".mp4")) {
+                        huc.setRequestProperty("User-agent", "curl/8.4.0");
+                    } else {
+                        huc.setRequestProperty("User-agent", AbstractRipper.USER_AGENT);
+                    }
                 } else if (host.equals("pawchive.pw") || host.endsWith(".pawchive.pw")) {
                     huc.setRequestProperty("User-agent", AbstractRipper.PAWCHIVE_USER_AGENT);
                 } else {
