@@ -1,4 +1,4 @@
-package com.rarchives.ripme.ripper.rippers;
+package com.rarchives.ripme.ripper;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -22,7 +22,6 @@ import javax.crypto.spec.SecretKeySpec;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-import com.rarchives.ripme.ripper.AbstractHTMLRipper;
 
 /** Shared by the rippers whose videos are HLS streams (.m3u8 playlists of .ts pieces): joins the pieces into one file. */
 public abstract class HlsHTMLRipper extends AbstractHTMLRipper {
