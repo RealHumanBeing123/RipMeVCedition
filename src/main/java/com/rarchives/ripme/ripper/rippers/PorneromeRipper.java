@@ -22,7 +22,7 @@ import com.rarchives.ripme.utils.Http;
 
 /**
  * Pornerome (pornerome.com) and XXXCoomer (xxxcoomer.com, the same site under another name), an archive of creators' posts.
- * pornerome.com/model/onlyfans/338170/belledelphine (xxxcoomer.com/creator/onlyfans/347569/NAME) saves every post of a creator (all pages),
+ * pornerome.com/model/onlyfans/338170/belledelphine (xxxcoomer.com/creator/onlyfans/347569/NAME, onlyfaphouse.com/c/onlyfans/327325/NAME) saves every post of a creator (all pages),
  * pornerome.com/post/73783008/338170/onlyfans/belledelphine saves one post.
  *
  * A model page lists the posts (a "View Post" link each, 20 per page, "Next" goes on). Each post page holds
@@ -33,9 +33,9 @@ public class PorneromeRipper extends AbstractHTMLRipper {
     private static final Logger logger = LogManager.getLogger(PorneromeRipper.class);
 
     private static final Pattern MODEL = Pattern.compile(
-            "^https?://(?:www\\.)?(?:pornerome|xxxcoomer)\\.com/(?:model|creator)/([A-Za-z0-9_-]+)/(\\d+)/([^/?#]+)/?(?:[?#].*)?$");
+            "^https?://(?:www\\.)?(?:pornerome|xxxcoomer|onlyfaphouse)\\.com/(?:model|creator|c)/([A-Za-z0-9_-]+)/(\\d+)/([^/?#]+)/?(?:[?#].*)?$");
     private static final Pattern POST = Pattern.compile(
-            "^https?://(?:www\\.)?(?:pornerome|xxxcoomer)\\.com/post/(\\d+)/(\\d+)/([A-Za-z0-9_-]+)/([^/?#]+)/?(?:[?#].*)?$");
+            "^https?://(?:www\\.)?(?:pornerome|xxxcoomer|onlyfaphouse)\\.com/post/(\\d+)/(\\d+)/([A-Za-z0-9_-]+)/([^/?#]+)/?(?:[?#].*)?$");
     private static final Pattern MEDIA_EXT = Pattern.compile("(?i)\\.(jpe?g|png|gif|webp|mp4|webm|mov|m4v)(?:[?#].*)?$");
     
 
@@ -43,19 +43,24 @@ public class PorneromeRipper extends AbstractHTMLRipper {
         super(url);
     }
 
-    /** https://pornerome.com or https://xxxcoomer.com (two sites built the same way) */
+    /** pornerome.com, xxxcoomer.com and onlyfaphouse.com are built the same way */
+    private String siteName() {
+        String h = url == null ? "" : url.getHost();
+        return h.contains("xxxcoomer") ? "xxxcoomer" : h.contains("onlyfaphouse") ? "onlyfaphouse" : "pornerome";
+    }
+
     private String site() {
-        return "https://" + (url != null && url.getHost().contains("xxxcoomer") ? "xxxcoomer.com" : "pornerome.com");
+        return "https://" + siteName() + ".com";
     }
 
     @Override
     public String getHost() {
-        return url != null && url.getHost().contains("xxxcoomer") ? "xxxcoomer" : "pornerome";
+        return siteName();
     }
 
     @Override
     protected String getDomain() {
-        return url != null && url.getHost().contains("xxxcoomer") ? "xxxcoomer.com" : "pornerome.com";
+        return siteName() + ".com";
     }
 
     @Override
