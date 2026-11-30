@@ -88,6 +88,37 @@ public class BornToBeFuckRipper extends HlsHTMLRipper {
         return m.matches() ? m.group(1) + "/index.m3u8" : null;
     }
 
+    /** Opens the player page (the iframe) and looks for the video playlist inside it. */
+    private String playlistFromPlayer(String playerUrl) {
+        try {
+            String body = Http.url(playerUrl).referrer(url.toExternalForm()).ignoreContentType().get().outerHtml();
+            logger.info("Player page " + playerUrl + " has " + body.length() + " characters");
+            String unescaped = body.replace("\\/", "/").replace("&amp;", "&");
+            Matcher pl = Pattern.compile("https?://[^\"'\\s<>\\\\]+?\\.m3u8[^\"'\\s<>\\\\]*").matcher(unescaped);
+            if (pl.find()) {
+                logger.info("Found the playlist in the player page: " + pl.group());
+                return pl.group();
+            }
+            Matcher z = ANY_ZAVA.matcher(body);
+            while (z.find()) {
+                String p = playlistFor(z.group().replace("\\/", "/"));
+                if (p != null) {
+                    logger.info("Found the video folder in the player page: " + p);
+                    return p;
+                }
+            }
+            // nothing recognised: show what the player page contains so the rule can be written
+            Matcher hint = Pattern.compile("(?i)(src|source|file|hls|stream|manifest|api)[^\\n]{0,200}").matcher(unescaped);
+            int shown = 0;
+            while (hint.find() && shown++ < 12) {
+                logger.info("Player page line: " + hint.group().replaceAll("\\s+", " "));
+            }
+        } catch (Exception e) {
+            logger.warn("Could not read the player page " + playerUrl + ": " + e.getMessage());
+        }
+        return null;
+    }
+
     @Override
     public List<String> getURLsFromPage(Document page) {
         Set<String> out = new LinkedHashSet<>();
@@ -112,6 +143,17 @@ public class BornToBeFuckRipper extends HlsHTMLRipper {
                 if (p != null) {
                     out.add(p);
                     break;
+                }
+            }
+            if (out.isEmpty()) {
+                // Newer pages show the video in an iframe: borntobefuck.com/videos/ID/player
+                String player = page.select("iframe[src*=/player]").attr("abs:src");
+                if (player.isEmpty()) {
+                    player = SITE + "/videos/" + m.group(1) + "/player?lang=en";
+                }
+                String p = playlistFromPlayer(player);
+                if (p != null) {
+                    out.add(p);
                 }
             }
             if (out.isEmpty()) {
