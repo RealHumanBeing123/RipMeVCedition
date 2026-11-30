@@ -21,8 +21,8 @@ import com.rarchives.ripme.ripper.AbstractHTMLRipper;
 import com.rarchives.ripme.utils.Http;
 
 /**
- * Pornerome (pornerome.com), an archive of creators' posts.
- * pornerome.com/model/onlyfans/338170/belledelphine saves every post of a creator (all pages),
+ * Pornerome (pornerome.com) and XXXCoomer (xxxcoomer.com, the same site under another name), an archive of creators' posts.
+ * pornerome.com/model/onlyfans/338170/belledelphine (xxxcoomer.com/creator/onlyfans/347569/NAME) saves every post of a creator (all pages),
  * pornerome.com/post/73783008/338170/onlyfans/belledelphine saves one post.
  *
  * A model page lists the posts (a "View Post" link each, 20 per page, "Next" goes on). Each post page holds
@@ -33,24 +33,29 @@ public class PorneromeRipper extends AbstractHTMLRipper {
     private static final Logger logger = LogManager.getLogger(PorneromeRipper.class);
 
     private static final Pattern MODEL = Pattern.compile(
-            "^https?://(?:www\\.)?pornerome\\.com/model/([A-Za-z0-9_-]+)/(\\d+)/([^/?#]+)/?(?:[?#].*)?$");
+            "^https?://(?:www\\.)?(?:pornerome|xxxcoomer)\\.com/(?:model|creator)/([A-Za-z0-9_-]+)/(\\d+)/([^/?#]+)/?(?:[?#].*)?$");
     private static final Pattern POST = Pattern.compile(
-            "^https?://(?:www\\.)?pornerome\\.com/post/(\\d+)/(\\d+)/([A-Za-z0-9_-]+)/([^/?#]+)/?(?:[?#].*)?$");
+            "^https?://(?:www\\.)?(?:pornerome|xxxcoomer)\\.com/post/(\\d+)/(\\d+)/([A-Za-z0-9_-]+)/([^/?#]+)/?(?:[?#].*)?$");
     private static final Pattern MEDIA_EXT = Pattern.compile("(?i)\\.(jpe?g|png|gif|webp|mp4|webm|mov|m4v)(?:[?#].*)?$");
-    private static final String SITE = "https://pornerome.com";
+    
 
     public PorneromeRipper(URL url) throws IOException {
         super(url);
     }
 
+    /** https://pornerome.com or https://xxxcoomer.com (two sites built the same way) */
+    private String site() {
+        return "https://" + (url != null && url.getHost().contains("xxxcoomer") ? "xxxcoomer.com" : "pornerome.com");
+    }
+
     @Override
     public String getHost() {
-        return "pornerome";
+        return url != null && url.getHost().contains("xxxcoomer") ? "xxxcoomer" : "pornerome";
     }
 
     @Override
     protected String getDomain() {
-        return "pornerome.com";
+        return url != null && url.getHost().contains("xxxcoomer") ? "xxxcoomer.com" : "pornerome.com";
     }
 
     @Override
@@ -78,7 +83,7 @@ public class PorneromeRipper extends AbstractHTMLRipper {
 
     @Override
     public Document getFirstPage() throws IOException {
-        return Http.url(url).referrer(SITE + "/").get();
+        return Http.url(url).referrer(site() + "/").get();
     }
 
     @Override
@@ -130,7 +135,7 @@ public class PorneromeRipper extends AbstractHTMLRipper {
         Set<String> found = new LinkedHashSet<>();
         for (Element e : d.select(".post-body a[href]")) {
             String h = e.attr("abs:href");
-            if (MEDIA_EXT.matcher(h).find() && h.contains("/") && !h.startsWith(SITE + "/post/")) {
+            if (MEDIA_EXT.matcher(h).find() && h.contains("/") && !h.startsWith(site() + "/post/")) {
                 found.add(h);
             }
         }
@@ -155,7 +160,7 @@ public class PorneromeRipper extends AbstractHTMLRipper {
     @Override
     protected void downloadURL(URL url, int index) {
         Map<String, String> options = new HashMap<>();
-        options.put("referrer", SITE + "/");
+        options.put("referrer", site() + "/");
         addURLToDownload(url, options);
     }
 }
