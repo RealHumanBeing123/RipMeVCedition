@@ -22,6 +22,8 @@ import javax.crypto.spec.SecretKeySpec;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import com.rarchives.ripme.ui.RipStatusMessage.STATUS;
+
 
 /** Shared by the rippers whose videos are HLS streams (.m3u8 playlists of .ts pieces): joins the pieces into one file. */
 public abstract class HlsHTMLRipper extends AbstractHTMLRipper {
@@ -98,6 +100,34 @@ public abstract class HlsHTMLRipper extends AbstractHTMLRipper {
     }
 
     protected void saveStream(URL playlistUrl, int index) throws Exception {
+        RipUrlId ripUrlId = new RipUrlId(getClass(), getHost(), playlistUrl);
+        itemsPending.add(ripUrlId);
+        sendUpdate(STATUS.DOWNLOAD_STARTED, "Downloading video " + playlistUrl);
+        String lastError = "unknown error";
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            try {
+                File saved = saveStreamOnce(playlistUrl, index);
+                if (saved == null) { // the rip was stopped
+                    itemsPending.remove(ripUrlId);
+                    return;
+                }
+                logger.info("[+] Video finished: " + saved.getName());
+                downloadCompleted(ripUrlId, saved.toPath());
+                return;
+            } catch (Exception e) {
+                lastError = String.valueOf(e);
+                logger.warn("Video attempt " + attempt + " of 3 failed for " + playlistUrl + ": " + lastError);
+                if (attempt < 3 && !isStopped()) {
+                    Thread.sleep(30000L * attempt);
+                }
+            }
+        }
+        logger.error("Video failed after 3 attempts: " + playlistUrl + " : " + lastError);
+        downloadErrored(ripUrlId, lastError);
+    }
+
+    /** Saves one video; returns the finished file (.mp4 if converted), or null if the rip was stopped. */
+    private File saveStreamOnce(URL playlistUrl, int index) throws Exception {
         sleep(2500);
         String playlistAddress = playlistUrl.toExternalForm();
         String text = new String(fetch(playlistAddress), StandardCharsets.UTF_8);
@@ -164,7 +194,7 @@ public abstract class HlsHTMLRipper extends AbstractHTMLRipper {
         File converted = new File(target.getPath().replaceAll("\\.ts$", ".mp4"));
         if ((target.exists() && target.length() > 0) || (converted.exists() && converted.length() > 0)) {
             logger.info("Already saved " + target.getName());
-            return;
+            return (converted.exists() && converted.length() > 0) ? converted : target;
         }
         File part = new File(target.getPath() + ".part");
         logger.info("Saving video " + id + " as " + target.getName() + " (" + segments.size() + " segments)");
@@ -176,7 +206,7 @@ public abstract class HlsHTMLRipper extends AbstractHTMLRipper {
                 if (isStopped()) {
                     out.close();
                     part.delete();
-                    return;
+                    return null;
                 }
                 byte[] data = null;
                 for (int attempt = 1; attempt <= 3 && data == null; attempt++) {
@@ -203,12 +233,13 @@ public abstract class HlsHTMLRipper extends AbstractHTMLRipper {
         }
         logger.info("[+] Saved " + target.getName());
         if (target.getName().endsWith(".ts")) {
-            remuxToMp4(target);
+            return remuxToMp4(target);
         }
+        return target;
     }
 
     /** If ffmpeg is installed, turn the .ts into an .mp4 (no re-encoding) so that every player opens it. */
-    private void remuxToMp4(File ts) {
+    private File remuxToMp4(File ts) {
         File mp4 = new File(ts.getPath().replaceAll("\\.ts$", ".mp4"));
         try {
             Process p = new ProcessBuilder("ffmpeg", "-y", "-loglevel", "error", "-i", ts.getPath(), "-c", "copy",
@@ -217,6 +248,7 @@ public abstract class HlsHTMLRipper extends AbstractHTMLRipper {
             if (p.waitFor() == 0 && mp4.length() > 0) {
                 ts.delete();
                 logger.info("Converted to " + mp4.getName());
+                return mp4;
             } else {
                 mp4.delete();
                 logger.info("ffmpeg could not convert " + ts.getName() + "; keeping the .ts file");
@@ -226,5 +258,6 @@ public abstract class HlsHTMLRipper extends AbstractHTMLRipper {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+        return ts;
     }
 }
