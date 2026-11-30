@@ -116,7 +116,8 @@ public class XmegadriveRipper extends AbstractHTMLRipper {
         }
         String label = labels.getOrDefault(bestKey, "").trim();
         logger.info("Found video " + (label.isEmpty() ? "" : "(" + label + ") ") + file);
-        String slug = getGID(url);
+        Matcher link = LINK.matcher(url.toExternalForm());
+        String slug = link.matches() ? (link.group(1) != null ? link.group(1) : "embed_" + link.group(2)) : "video";
         names.put(file, label.isEmpty() ? slug : slug + "_" + label);
         out.add(file);
         return out;
