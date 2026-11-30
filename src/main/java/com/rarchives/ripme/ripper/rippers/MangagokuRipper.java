@@ -70,9 +70,20 @@ public class MangagokuRipper extends AbstractHTMLRipper {
 
     @Override
     public Document getFirstPage() throws IOException {
-        Document doc = Http.url(url).referrer(site() + "/").get();
-        checkChallenge(doc);
-        return doc;
+        Matcher m = LINK.matcher(url.toExternalForm());
+        boolean series = m.matches() && m.group(3) == null;
+        try {
+            Document doc = Http.url(url).referrer(site() + "/").get();
+            checkChallenge(doc);
+            return doc;
+        } catch (IOException e) {
+            if (!series) {
+                throw e;
+            }
+            // A series page may be blocked while the chapter list address (used below) still answers.
+            logger.warn("Could not read the series page (" + e.getMessage() + "); trying the chapter list directly");
+            return org.jsoup.Jsoup.parse("<html></html>", site() + "/");
+        }
     }
 
     private static void checkChallenge(Document doc) throws IOException {
@@ -122,18 +133,37 @@ public class MangagokuRipper extends AbstractHTMLRipper {
         if (!slugs.isEmpty()) {
             return slugs;
         }
+        // The site's own page asks for /api/manga/NAME/chapters?limit=50&offset=0, then offset=50, ...
+        Set<String> all = new LinkedHashSet<>();
+        String lastBody = "";
         String api = site() + "/api/manga/" + slug + "/chapters";
-        String body = "";
-        try {
-            body = Http.url(api).referrer(site() + "/manga/" + slug).header("Accept", "application/json, text/plain, */*")
-                    .ignoreContentType().response().body();
-        } catch (IOException e) {
-            logger.warn("Could not read the chapter list " + api, e);
+        for (int offset = 0; offset < 20000; offset += 50) {
+            String call = api + "?limit=50&offset=" + offset;
+            String body;
+            try {
+                body = Http.url(call).referrer(site() + "/manga/" + slug).header("Accept", "application/json, text/plain, */*")
+                        .ignoreContentType().response().body();
+            } catch (IOException e) {
+                logger.warn("Could not read the chapter list " + call + ": " + e.getMessage());
+                break;
+            }
+            lastBody = body;
+            if (offset == 0) {
+                logger.debug("Chapter list answer began: " + (body.length() > 300 ? body.substring(0, 300) : body));
+            }
+            int before = all.size();
+            all.addAll(ManganatoRipper.chapterSlugs(body));
+            if (all.size() == before) {
+                break;
+            }
+            sleep(500);
         }
-        slugs = ManganatoRipper.chapterSlugs(body);
+        slugs = new ArrayList<>(all);
+        slugs.sort((a, b) -> Double.compare(ManganatoRipper.number(a), ManganatoRipper.number(b)));
         if (slugs.isEmpty()) {
+            String snippet = lastBody.length() > 300 ? lastBody.substring(0, 300) : lastBody;
             throw new IOException("No chapter list found on the series page or at " + api
-                    + " (page had " + page.select("a[href]").size() + " links). Send ripme.log and the saved series page.");
+                    + ". Answer began: " + snippet + " - send ripme.log and the Response tab text of that address.");
         }
         return slugs;
     }
