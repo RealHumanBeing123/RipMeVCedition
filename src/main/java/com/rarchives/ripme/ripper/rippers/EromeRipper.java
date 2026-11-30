@@ -41,6 +41,13 @@ public class EromeRipper extends AbstractHTMLRipper {
         return "erome.com";
     }
 
+    // "pornerome.com" also ends in "erome.com": only accept erome.com itself and its sub-domains
+    @Override
+    public boolean canRip(URL url) {
+        String h = url.getHost().toLowerCase();
+        return (h.equals("erome.com") || h.endsWith(".erome.com")) && super.canRip(url);
+    }
+
     @Override
     public String getHost() {
         return "erome";
