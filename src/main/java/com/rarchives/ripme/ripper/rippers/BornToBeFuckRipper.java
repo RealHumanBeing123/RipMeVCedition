@@ -33,7 +33,11 @@ public class BornToBeFuckRipper extends HlsHTMLRipper {
     private static final Pattern LINK = Pattern.compile(
             "^https?://(?:www\\.)?borntobefuck\\.com/(?:watch/(\\d+)|@([A-Za-z0-9._-]+))/?(?:[?#].*)?$");
     private static final String SITE = "https://borntobefuck.com";
-    private static final Pattern THUMB = Pattern.compile("^(https://content\\.zavastream\\.com/.+)/thumbnail\\.jpg.*$");
+    // any picture or playlist of a video: https://content.zavastream.com/FOLDER/ID/(thumbnail.jpg|preview.webp|index.m3u8 ...)
+    private static final Pattern THUMB = Pattern.compile(
+            "^(https?://[A-Za-z0-9.-]*zavastream\\.com/[^/?#\\s\"']+/[^/?#\\s\"']+)/[^/?#\\s\"']+\\.(?:jpe?g|webp|png|m3u8)(?:[?#].*)?$");
+    private static final Pattern ANY_ZAVA = Pattern.compile(
+            "https?:(?:\\\\?/){2}[A-Za-z0-9.-]*zavastream\\.com(?:\\\\?/)[^\"'\\s<>]+?\\.(?:m3u8|jpe?g|webp)");
 
     public BornToBeFuckRipper(URL url) throws IOException {
         super(url);
@@ -90,9 +94,28 @@ public class BornToBeFuckRipper extends HlsHTMLRipper {
         Matcher m = LINK.matcher(url.toExternalForm());
         boolean watch = m.matches() && m.group(1) != null;
         if (watch) {
-            String p = playlistFor(page.select("meta[property=og:image]").attr("content"));
-            if (p != null) {
-                out.add(p);
+            List<String> candidates = new ArrayList<>();
+            candidates.add(page.select("meta[property=og:image]").attr("content"));
+            candidates.add(page.select("meta[property=og:video], meta[property=og:video:url]").attr("content"));
+            candidates.add(page.select("meta[name=twitter:image]").attr("content"));
+            candidates.add(page.select("video[poster]").attr("poster"));
+            candidates.add(page.select("video source[src], video[src]").attr("src"));
+            candidates.add(page.select("link[rel=image_src]").attr("href"));
+            for (Element ld : page.select("script[type=application/ld+json]")) {
+                Matcher z = ANY_ZAVA.matcher(ld.data());
+                if (z.find()) {
+                    candidates.add(z.group().replace("\\/", "/"));
+                }
+            }
+            for (String c : candidates) {
+                String p = playlistFor(c);
+                if (p != null) {
+                    out.add(p);
+                    break;
+                }
+            }
+            if (out.isEmpty()) {
+                logger.warn("og:image of this page is: '" + candidates.get(0) + "'");
             }
         } else {
             for (Element a : page.select("a[href*=/watch/]")) {
