@@ -14,6 +14,20 @@ import org.jsoup.nodes.Element;
 
 public class MyhentaigalleryRipper extends AbstractHTMLRipper {
 
+    private static final Pattern ID = Pattern.compile(
+            "^https?://(?:www\\.)?myhentaigallery\\.com/(?:a|gallery/thumbnails|gallery)/([0-9]+)(?:/[0-9]+)?/?(?:[?#].*)?$");
+
+    @Override
+    public boolean canRip(URL url) {
+        return ID.matcher(url.toExternalForm()).matches();
+    }
+
+    @Override
+    public org.jsoup.nodes.Document getFirstPage() throws IOException {
+        // always start from the gallery page, even when a single picture page (/a/ID/3) was given
+        return com.rarchives.ripme.utils.Http.url("https://myhentaigallery.com/a/" + getGID(url)).referrer("https://myhentaigallery.com/").get();
+    }
+
     public MyhentaigalleryRipper(URL url) throws IOException {
         super(url);
     }
@@ -54,7 +68,10 @@ public class MyhentaigalleryRipper extends AbstractHTMLRipper {
 
     @Override
     public void downloadURL(URL url, int index) {
-        addURLToDownload(url, getPrefix(index));
+        java.util.Map<String, String> options = new java.util.LinkedHashMap<>();
+        options.put("prefix", getPrefix(index));
+        options.put("referrer", "https://myhentaigallery.com/");
+        addURLToDownload(url, options);
     }
 
 }
