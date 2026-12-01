@@ -187,11 +187,23 @@ public class WebtoonsRipper extends AbstractHTMLRipper {
         return result;
     }
 
+    private int queued = 0;
+
+    /** Downloads start as soon as each episode is read, instead of after the whole series has been read. */
+    @Override
+    public boolean hasASAPRipping() {
+        return true;
+    }
+
     private void addEpisode(List<String> result, List<String> imgs, String episode) {
         int i = 1;
         for (String img : imgs) {
             where.put(img, "episode-" + episode + "|" + i++);
-            result.add(img);
+            try {
+                downloadURL(new java.net.URI(img).toURL(), ++queued);
+            } catch (Exception e) {
+                logger.warn("Skipping bad picture address " + img, e);
+            }
         }
     }
 

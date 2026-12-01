@@ -203,6 +203,27 @@ public class ManganatoRipper extends AbstractHTMLRipper {
         return slugs;
     }
 
+    private int queued = 0;
+
+    /** Downloads start as soon as each chapter is read, instead of after the whole series has been read. */
+    @Override
+    public boolean hasASAPRipping() {
+        return true;
+    }
+
+    private void queue(List<String> images) {
+        for (String img : images) {
+            if (isStopped()) {
+                return;
+            }
+            try {
+                downloadURL(new java.net.URI(img.trim().replace(" ", "%20")).toURL(), ++queued);
+            } catch (Exception e) {
+                logger.warn("Skipping bad picture address " + img, e);
+            }
+        }
+    }
+
     @Override
     public List<String> getURLsFromPage(Document page) {
         List<String> urls = new ArrayList<>();
@@ -245,7 +266,7 @@ public class ManganatoRipper extends AbstractHTMLRipper {
                 if (images.isEmpty()) {
                     logger.warn("No pictures found in " + slug + " " + chapter);
                 }
-                urls.addAll(images);
+                queue(images);
             } catch (IOException e) {
                 logger.warn("Could not load " + slug + " " + chapter, e);
             }

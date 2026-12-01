@@ -141,6 +141,27 @@ public class WeebcentralRipper extends AbstractHTMLRipper {
         return imgs;
     }
 
+    private int queued = 0;
+
+    /** Downloads start as soon as each chapter is read, instead of after the whole series has been read. */
+    @Override
+    public boolean hasASAPRipping() {
+        return true;
+    }
+
+    private void queue(List<String> images) {
+        for (String img : images) {
+            if (isStopped()) {
+                return;
+            }
+            try {
+                downloadURL(new java.net.URI(img.trim().replace(" ", "%20")).toURL(), ++queued);
+            } catch (Exception e) {
+                logger.warn("Skipping bad picture address " + img, e);
+            }
+        }
+    }
+
     @Override
     public List<String> getURLsFromPage(Document page) {
         List<String> urls = new ArrayList<>();
@@ -151,7 +172,7 @@ public class WeebcentralRipper extends AbstractHTMLRipper {
         try {
             if (m.group(1).equals("chapters")) {
                 String title = page.title().replaceAll("\\s*\\|.*$", "").trim();
-                urls.addAll(chapterImages(m.group(2), title.isEmpty() ? m.group(2) : title));
+                queue(chapterImages(m.group(2), title.isEmpty() ? m.group(2) : title));
                 return urls;
             }
             Document list = Http.url(SITE + "/series/" + m.group(2) + "/full-chapter-list").referrer(url.toExternalForm()).get();
@@ -170,7 +191,7 @@ public class WeebcentralRipper extends AbstractHTMLRipper {
                         sleep(800);
                     }
                     first = false;
-                    urls.addAll(chapterImages(c.getKey(), c.getValue()));
+                    queue(chapterImages(c.getKey(), c.getValue()));
                 } catch (IOException e) {
                     logger.warn("Could not load " + c.getValue(), e);
                 }

@@ -147,6 +147,27 @@ public class MangasushiRipper extends AbstractHTMLRipper {
         return imgs;
     }
 
+    private int queued = 0;
+
+    /** Downloads start as soon as each chapter is read, instead of after the whole series has been read. */
+    @Override
+    public boolean hasASAPRipping() {
+        return true;
+    }
+
+    private void queue(List<String> images) {
+        for (String img : images) {
+            if (isStopped()) {
+                return;
+            }
+            try {
+                downloadURL(new java.net.URI(img.trim().replace(" ", "%20")).toURL(), ++queued);
+            } catch (Exception e) {
+                logger.warn("Skipping bad picture address " + img, e);
+            }
+        }
+    }
+
     @Override
     public List<String> getURLsFromPage(Document page) {
         List<String> urls = new ArrayList<>();
@@ -156,7 +177,7 @@ public class MangasushiRipper extends AbstractHTMLRipper {
         }
         String slug = m.group(1);
         if (m.group(2) != null) {
-            urls.addAll(chapterImages(page, m.group(2)));
+            queue(chapterImages(page, m.group(2)));
             return urls;
         }
         List<String> chapters;
@@ -178,7 +199,7 @@ public class MangasushiRipper extends AbstractHTMLRipper {
                 }
                 first = false;
                 Document doc = Http.url(SITE + "/manga/" + slug + "/" + chapter + "/").referrer(SITE + "/manga/" + slug + "/").get();
-                urls.addAll(chapterImages(doc, chapter));
+                queue(chapterImages(doc, chapter));
             } catch (IOException e) {
                 logger.warn("Could not load " + chapter, e);
             }
