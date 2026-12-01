@@ -148,7 +148,7 @@ class DownloadFileThread implements Runnable {
         // Bunkr's file servers often cut big videos off, answer "busy" (503) or "slow down" (429). For them a
         // failed attempt is continued from where it stopped (HTTP Range) instead of being given up on.
         String firstHost = url.getHost() == null ? "" : url.getHost().toLowerCase();
-        final boolean patientHost = firstHost.endsWith("cdn.cr") || firstHost.endsWith("scdn.st");
+        final boolean patientHost = firstHost.endsWith("cdn.cr") || firstHost.endsWith("scdn.st") || firstHost.endsWith("2xstorage.com");
         long retryFrom = 0;
         java.io.Closeable openIn = null;
         java.io.Closeable openOut = null;
