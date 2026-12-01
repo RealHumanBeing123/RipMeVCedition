@@ -44,14 +44,13 @@ public class MyhentaigalleryRipper extends AbstractHTMLRipper {
 
     @Override
     public String getGID(URL url) throws MalformedURLException {
-        Pattern p = Pattern.compile("https://myhentaigallery.com/gallery/thumbnails/([0-9]+)/?$");
-        Matcher m = p.matcher(url.toExternalForm());
+        Matcher m = ID.matcher(url.toExternalForm());
         if (m.matches()) {
             return m.group(1);
         }
 
-        throw new MalformedURLException("Expected myhentaicomics.com URL format: "
-                + "myhentaigallery.com/gallery/thumbnails/ID - got " + url + " instead");
+        throw new MalformedURLException("Expected myhentaigallery.com URL format: "
+                + "myhentaigallery.com/a/ID - got " + url + " instead");
     }
 
     @Override
