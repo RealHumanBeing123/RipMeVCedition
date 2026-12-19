@@ -175,13 +175,45 @@ public class HitomiRipper extends AbstractHTMLRipper {
         }
     }
 
+    /** Asks the server if a .webp version exists (the site flag is often 0 although it does). */
+    static boolean webpWorks(Gg gg, String hash) {
+        int g = Gg.s(hash);
+        String address = "https://w" + (1 + gg.m(g)) + "." + DOMAIN + "/" + gg.b + g + "/" + hash + ".webp";
+        for (int attempt = 0; attempt < 4; attempt++) {
+            try {
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new URL(address).openConnection();
+                c.setRequestMethod("HEAD");
+                c.setRequestProperty("Referer", "https://hitomi.la/");
+                c.setRequestProperty("User-Agent", "Mozilla/5.0");
+                c.setConnectTimeout(10000);
+                c.setReadTimeout(10000);
+                int code = c.getResponseCode();
+                c.disconnect();
+                if (code == 200) {
+                    return true;
+                }
+                if (code == 404 || code == 403) {
+                    return false;
+                }
+            } catch (Exception e) {
+                // try again
+            }
+            try {
+                Thread.sleep(1000L * (attempt + 1));
+            } catch (InterruptedException ie) {
+                return false;
+            }
+        }
+        return false;
+    }
+
     /** Address of one picture. dir is "webp", "avif" or "images" (original file). */
     static String imageUrl(Gg gg, JSONObject file) {
         String hash = file.getString("hash");
         String name = file.optString("name", "");
         String dir;
         String ext;
-        if (file.optInt("haswebp", 0) == 1) {
+        if (file.optInt("haswebp", 0) == 1 || webpWorks(gg, hash)) {
             dir = "webp";
             ext = "webp";
         } else if (file.optInt("hasavif", 0) == 1) {
