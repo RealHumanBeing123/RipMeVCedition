@@ -41,7 +41,7 @@ public class HitomiRipper extends AbstractHTMLRipper {
     private static final String LTN = "https://ltn.gold-usergeneratedcontent.net";
     private static final String DOMAIN = "gold-usergeneratedcontent.net";
     private static final Pattern LINK = Pattern.compile(
-            "^https?://(?:www\\.)?hitomi\\.la/(?:[A-Za-z]+/)(?:[^?#]*?-)?([0-9]+)\\.html(?:[?#].*)?$");
+            "^https?://(?:www\\.)?hitomi\\.la/[^/?#]+/(?:[^?#]*?[-/])?([0-9]+)\\.html(?:[?#].*)?$");
 
     private String galleryJs = null;
 
@@ -62,6 +62,19 @@ public class HitomiRipper extends AbstractHTMLRipper {
     @Override
     public boolean canRip(URL url) {
         return LINK.matcher(url.toExternalForm()).matches();
+    }
+
+    /**
+     * Titles in the link can hold Japanese letters, spaces, % codes and other odd characters. Only the number at the
+     * end matters, so the link is shortened to https://hitomi.la/reader/NUMBER.html before anything else sees it.
+     */
+    @Override
+    public URL sanitizeURL(URL url) throws MalformedURLException, URISyntaxException {
+        Matcher m = LINK.matcher(url.toExternalForm());
+        if (m.matches()) {
+            return new java.net.URI("https://hitomi.la/reader/" + m.group(1) + ".html").toURL();
+        }
+        return url;
     }
 
     @Override
