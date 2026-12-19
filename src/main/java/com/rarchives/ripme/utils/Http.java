@@ -83,7 +83,7 @@ public class Http {
 
         String cookieDomain = "";
         try {
-            URL parsed = new URI(u).toURL();
+            URL parsed = com.rarchives.ripme.utils.Utils.parseUrl(u);
             String cookieStr = "";
 
             String[] parts = parsed.getHost().split("\\.");

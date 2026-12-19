@@ -795,7 +795,7 @@ public final class MainWindow implements Runnable, RipStatusHandler {
                     if (!urlText.startsWith("http")) {
                         urlText = "http://" + urlText;
                     }
-                    URL url = new URI(urlText).toURL();
+                    URL url = com.rarchives.ripme.utils.Utils.parseUrl(urlText);
                     AbstractRipper ripper = AbstractRipper.getRipper(url);
                     statusWithColor(ripper.getHost() + " album detected", Color.GREEN);
                 } catch (Exception e) {
@@ -1411,7 +1411,7 @@ public final class MainWindow implements Runnable, RipStatusHandler {
         }
         URL url;
         try {
-            url = new URI(urlString).toURL();
+            url = com.rarchives.ripme.utils.Utils.parseUrl(urlString);
         } catch (MalformedURLException | URISyntaxException e) {
             LOGGER.error("[!] Could not generate URL for '" + urlString + "'", e);
             error("Given URL is not valid, expecting http://website.com/page/...");
@@ -1472,7 +1472,7 @@ public final class MainWindow implements Runnable, RipStatusHandler {
             if (!urlText.startsWith("http")) {
                 urlText = "http://" + urlText;
             }
-            URL url = new URI(urlText).toURL();
+            URL url = com.rarchives.ripme.utils.Utils.parseUrl(urlText);
 
             // Ripper is needed here to throw/not throw an Exception
             @SuppressWarnings("unused")

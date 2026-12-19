@@ -902,4 +902,31 @@ public class Utils {
             e1.printStackTrace();
         }
     }
+
+    /**
+     * Turns text typed or pasted by the user into a URL. Web addresses copied from a browser can hold characters
+     * that java.net.URI refuses (a | in a title, spaces, [ ] and so on). Those are written as %XX codes first.
+     * Letters of any language (Japanese, Korean, Chinese, accents, ...) and existing %XX codes are left as they are.
+     */
+    public static URL parseUrl(String text) throws java.net.MalformedURLException, java.net.URISyntaxException {
+        String t = text.trim();
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < t.length(); i++) {
+            char c = t.charAt(i);
+            boolean badAscii = c <= 0x20 || c == 0x7f || "\"<>\\^`{|}[]".indexOf(c) >= 0;
+            boolean strayPercent = c == '%' && !(i + 2 < t.length() + 0 && isHex(t.charAt(i + 1)) && isHex(t.charAt(i + 2)));
+            if (badAscii || strayPercent) {
+                for (byte b : String.valueOf(c).getBytes(java.nio.charset.StandardCharsets.UTF_8)) {
+                    sb.append(String.format("%%%02X", b & 0xff));
+                }
+            } else {
+                sb.append(c);
+            }
+        }
+        return new URI(sb.toString()).toURL();
+    }
+
+    private static boolean isHex(char c) {
+        return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+    }
 }
