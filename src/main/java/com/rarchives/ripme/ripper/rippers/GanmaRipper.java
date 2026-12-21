@@ -95,25 +95,30 @@ public class GanmaRipper extends AbstractHTMLRipper {
         return p[0] + n + ".jpg?Policy=" + p[1] + "&Signature=" + p[2] + "&Key-Pair-Id=" + p[3];
     }
 
-    private static boolean exists(String address) {
+    private static boolean exists(String address, int n) {
         for (int attempt = 0; attempt < 3; attempt++) {
             try {
                 java.net.HttpURLConnection c = (java.net.HttpURLConnection) new URL(address).openConnection();
-                c.setRequestMethod("HEAD");
+                c.setRequestMethod("GET");
+                c.setRequestProperty("Range", "bytes=0-0");
                 c.setRequestProperty("Referer", SITE + "/");
-                c.setRequestProperty("User-Agent", "Mozilla/5.0");
+                c.setRequestProperty("Origin", SITE);
+                c.setRequestProperty("Accept", "image/avif,image/webp,image/*,*/*;q=0.8");
+                c.setRequestProperty("User-Agent",
+                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36");
                 c.setConnectTimeout(10000);
                 c.setReadTimeout(10000);
                 int code = c.getResponseCode();
                 c.disconnect();
-                if (code == 200) {
+                if (code == 200 || code == 206) {
                     return true;
                 }
+                logger.info("Picture " + n + " check: server answered " + code);
                 if (code == 403 || code == 404) {
                     return false;
                 }
             } catch (IOException e) {
-                // try again
+                logger.info("Picture " + n + " check failed: " + e);
             }
             try {
                 Thread.sleep(800L * (attempt + 1));
@@ -133,7 +138,10 @@ public class GanmaRipper extends AbstractHTMLRipper {
         int found = 0;
         for (int n = 1; n <= 500 && !isStopped(); n++) {
             String address = pictureUrl(parts, n);
-            if (!exists(address)) {
+            if (!exists(address, n)) {
+                if (n == 1) {
+                    logger.warn("First picture address was refused: " + address);
+                }
                 break;
             }
             found++;
