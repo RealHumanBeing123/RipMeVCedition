@@ -91,6 +91,35 @@ public class TonarinoyjRipper extends AbstractHTMLRipper {
         return out;
     }
 
+    /** How jagged the picture is along the 4x4 tile borders: a correctly assembled picture is smooth there. */
+    static long seamScore(BufferedImage img) {
+        int w = img.getWidth();
+        int h = img.getHeight();
+        int cw = (w / 32) * 8;
+        int ch = (h / 32) * 8;
+        long sum = 0;
+        for (int k = 1; k < 4; k++) {
+            int x = k * cw;
+            for (int y = 0; y < h; y += 2) {
+                sum += Math.abs(lum(img.getRGB(x - 1, y)) - lum(img.getRGB(x, y)));
+            }
+            int y2 = k * ch;
+            for (int x2 = 0; x2 < w; x2 += 2) {
+                sum += Math.abs(lum(img.getRGB(x2, y2 - 1)) - lum(img.getRGB(x2, y2)));
+            }
+        }
+        return sum;
+    }
+
+    private static int lum(int rgb) {
+        return ((rgb >> 16 & 255) * 3 + (rgb >> 8 & 255) * 6 + (rgb & 255)) / 10;
+    }
+
+    @Override
+    public boolean hasASAPRipping() {
+        return true;
+    }
+
     @Override
     public List<String> getURLsFromPage(Document page) {
         List<String> urls = new ArrayList<>();
@@ -126,11 +155,15 @@ public class TonarinoyjRipper extends AbstractHTMLRipper {
                     logger.warn("Could not read picture " + src);
                     continue;
                 }
-                if (scrambled) {
-                    ImageIO.write(unscramble(img), "jpg", out);
+                // Choose by looking at the picture itself: whichever version is smoother along the tile borders
+                BufferedImage fixed = unscramble(img);
+                boolean useFixed = seamScore(fixed) < seamScore(img);
+                if (useFixed) {
+                    ImageIO.write(fixed, "jpg", out);
                 } else {
                     Files.write(out.toPath(), bytes);
                 }
+                logger.debug("Picture " + n + ": tiles put back = " + useFixed + " (site flag says scrambled = " + scrambled + ")");
                 logger.info("[+] Saved " + out);
                 sleep(300);
             }
