@@ -75,10 +75,14 @@ public class TonarinoyjRipper extends AbstractHTMLRipper {
 
     /** Swaps the 4x4 tiles back (the swap is its own opposite, so the same code scrambles and unscrambles). */
     static BufferedImage unscramble(BufferedImage src) {
+        return unscramble(src, 8);
+    }
+
+    static BufferedImage unscramble(BufferedImage src, int multiple) {
         int w = src.getWidth();
         int h = src.getHeight();
-        int cw = (w / 32) * 8;
-        int ch = (h / 32) * 8;
+        int cw = (w / (4 * multiple)) * multiple;
+        int ch = (h / (4 * multiple)) * multiple;
         BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
         java.awt.Graphics2D g = out.createGraphics();
         g.drawImage(src, 0, 0, null);
@@ -93,10 +97,14 @@ public class TonarinoyjRipper extends AbstractHTMLRipper {
 
     /** How jagged the picture is along the 4x4 tile borders: a correctly assembled picture is smooth there. */
     static long seamScore(BufferedImage img) {
+        return seamScore(img, 8);
+    }
+
+    static long seamScore(BufferedImage img, int multiple) {
         int w = img.getWidth();
         int h = img.getHeight();
-        int cw = (w / 32) * 8;
-        int ch = (h / 32) * 8;
+        int cw = (w / (4 * multiple)) * multiple;
+        int ch = (h / (4 * multiple)) * multiple;
         long sum = 0;
         for (int k = 1; k < 4; k++) {
             int x = k * cw;
@@ -156,14 +164,29 @@ public class TonarinoyjRipper extends AbstractHTMLRipper {
                     continue;
                 }
                 // Choose by looking at the picture itself: whichever version is smoother along the tile borders
-                BufferedImage fixed = unscramble(img);
-                boolean useFixed = seamScore(fixed) < seamScore(img);
-                if (useFixed) {
-                    ImageIO.write(fixed, "jpg", out);
+                // keep an untouched copy too, so a wrong guess can always be checked
+                File rawDir = new File(dir, "_original");
+                rawDir.mkdirs();
+                Files.write(new File(rawDir, String.format("%03d.jpg", n)).toPath(), bytes);
+                int bestMultiple = 0;
+                double bestRatio = 0.8; // a variant must make the seams at least 20% smoother to be used
+                BufferedImage bestImage = null;
+                for (int mult : new int[] {8, 1, 16, 4}) {
+                    BufferedImage fixed = unscramble(img, mult);
+                    double ratio = (seamScore(fixed, mult) + 1.0) / (seamScore(img, mult) + 1.0);
+                    if (ratio < bestRatio) {
+                        bestRatio = ratio;
+                        bestMultiple = mult;
+                        bestImage = fixed;
+                    }
+                }
+                if (bestImage != null) {
+                    ImageIO.write(bestImage, "jpg", out);
                 } else {
                     Files.write(out.toPath(), bytes);
                 }
-                logger.debug("Picture " + n + ": tiles put back = " + useFixed + " (site flag says scrambled = " + scrambled + ")");
+                logger.info("Picture " + n + ": tile size rule " + bestMultiple + " (0 = left as it is), site flag scrambled = " + scrambled
+                        + ", size " + img.getWidth() + "x" + img.getHeight());
                 logger.info("[+] Saved " + out);
                 sleep(300);
             }
