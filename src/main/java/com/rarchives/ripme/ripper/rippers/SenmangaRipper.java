@@ -1,0 +1,135 @@
+package com.rarchives.ripme.ripper.rippers;
+
+import java.io.IOException;
+import java.net.MalformedURLException;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.jsoup.nodes.Document;
+
+import com.rarchives.ripme.ripper.AbstractHTMLRipper;
+import com.rarchives.ripme.utils.Http;
+
+/**
+ * Sen Manga (raw.senmanga.com / senmanga.com), one chapter per link:
+ *   https://raw.senmanga.com/botsuraku-reiko-no-cinderella-gurume/40
+ *   https://raw.senmanga.com/botsuraku-reiko-no-cinderella-gurume/40.444848
+ *   https://raw.senmanga.com/api/read/botsuraku-reiko-no-cinderella-gurume/40.444848
+ *
+ * The page asks the site's own address api/read/SERIES/CHAPTER, which lists the chapter's pictures.
+ */
+public class SenmangaRipper extends AbstractHTMLRipper {
+
+    private static final Logger logger = LogManager.getLogger(SenmangaRipper.class);
+    private static final String SITE = "https://raw.senmanga.com";
+    private static final Pattern LINK = Pattern.compile(
+            "^https?://(?:raw\\.|www\\.)?senmanga\\.com/(?:api/read/)?([a-z0-9][a-z0-9_-]*)/(\\d+(?:\\.\\d+)?)(?:[/?#].*)?$");
+
+    private String json;
+    private String title = "";
+    private String chapter = "";
+
+    public SenmangaRipper(URL url) throws IOException {
+        super(url);
+    }
+
+    @Override
+    public String getHost() {
+        return "senmanga";
+    }
+
+    @Override
+    protected String getDomain() {
+        return "senmanga.com";
+    }
+
+    @Override
+    public boolean canRip(URL url) {
+        Matcher m = LINK.matcher(url.toExternalForm());
+        return m.matches() && !m.group(1).equals("api");
+    }
+
+    @Override
+    public String getGID(URL url) throws MalformedURLException {
+        Matcher m = LINK.matcher(url.toExternalForm());
+        if (!m.matches()) {
+            throw new MalformedURLException("Expected raw.senmanga.com/SERIES/CHAPTER - got " + url);
+        }
+        return m.group(1) + "_" + m.group(2);
+    }
+
+    private String fetch(String slug, String chap) {
+        String api = SITE + "/api/read/" + slug + "/" + chap;
+        try {
+            String body = Http.url(api).referrer(SITE + "/" + slug + "/" + chap).ignoreContentType().response().body();
+            if (body != null && body.contains("\"pages\"")) {
+                return body;
+            }
+            logger.warn("No picture list in the answer from " + api);
+        } catch (IOException e) {
+            logger.warn("The site refused " + api + " (" + e.getMessage() + ")");
+        }
+        return null;
+    }
+
+    @Override
+    public Document getFirstPage() throws IOException {
+        Matcher m = LINK.matcher(url.toExternalForm());
+        m.matches();
+        String slug = m.group(1);
+        String chap = m.group(2);
+        json = fetch(slug, chap);
+        if (json == null && chap.contains(".")) {
+            json = fetch(slug, chap.substring(0, chap.indexOf('.')));
+        }
+        if (json == null) {
+            logger.error("Could not get the chapter. Open the chapter in your browser, press F12, Network, XHR, "
+                    + "reload, and use the address ending in a number like 40.444848 as the link.");
+        }
+        return new Document(SITE);
+    }
+
+    @Override
+    public Document getNextPage(Document doc) throws IOException {
+        throw new IOException("No more pages");
+    }
+
+    @Override
+    public List<String> getURLsFromPage(Document page) {
+        List<String> out = new ArrayList<>();
+        if (json == null) {
+            return out;
+        }
+        JSONObject o = new JSONObject(json);
+        JSONObject series = o.optJSONObject("series");
+        title = series == null ? "" : series.optString("title", "");
+        chapter = o.optString("chapter", "");
+        JSONArray pages = o.optJSONArray("pages");
+        if (pages != null) {
+            for (int i = 0; i < pages.length(); i++) {
+                out.add(pages.getString(i));
+            }
+        }
+        logger.info("Found " + out.size() + " pictures in chapter " + chapter);
+        return out;
+    }
+
+    @Override
+    protected void downloadURL(URL url, int index) {
+        String folder = (title + " Chapter " + chapter).replaceAll("[\\\\/:*?\"<>|]", "_").trim();
+        Map<String, String> options = new LinkedHashMap<>();
+        options.put("subdirectory", folder);
+        options.put("prefix", String.format("%03d_", index));
+        options.put("referrer", SITE + "/");
+        addURLToDownload(url, options);
+    }
+}
