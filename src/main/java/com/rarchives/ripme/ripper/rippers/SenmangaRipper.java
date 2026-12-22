@@ -81,6 +81,57 @@ public class SenmangaRipper extends AbstractHTMLRipper {
         return null;
     }
 
+
+    /** Looks for the chapter list in a few likely places and finds the "40.444848" form of a plain "40". */
+    private String lookUpFullChapter(String slug, String chap) {
+        String[] places = {"/api/series/" + slug, "/api/manga/" + slug, "/api/info/" + slug,
+                "/api/chapters/" + slug, "/api/read/" + slug, "/" + slug};
+        for (String place : places) {
+            try {
+                String body = Http.url(SITE + place).referrer(SITE + "/" + slug).ignoreContentType().response().body();
+                logger.info("Checked " + place + ": got " + (body == null ? 0 : body.length()) + " characters");
+                if (body == null || !body.trim().startsWith("{")) {
+                    continue;
+                }
+                JSONObject o = new JSONObject(body);
+                JSONArray list = o.optJSONArray("chapterList");
+                if (list == null) {
+                    JSONObject s = o.optJSONObject("series");
+                    list = s == null ? null : s.optJSONArray("chapterList");
+                }
+                if (list == null) {
+                    list = o.optJSONArray("chapters");
+                }
+                if (list == null) {
+                    continue;
+                }
+                Pattern want = Pattern.compile("^" + Pattern.quote(chap) + "\\.\\d+$");
+                for (int i = 0; i < list.length(); i++) {
+                    JSONObject item = list.optJSONObject(i);
+                    if (item == null) {
+                        continue;
+                    }
+                    for (String k : item.keySet()) {
+                        String v = String.valueOf(item.opt(k));
+                        Matcher w = want.matcher(v);
+                        if (w.matches()) {
+                            return v;
+                        }
+                        Matcher tail = Pattern.compile("(?:^|/)(" + Pattern.quote(chap) + "\\.\\d+)/?$").matcher(v);
+                        if (tail.find()) {
+                            return tail.group(1);
+                        }
+                    }
+                }
+                logger.warn("Chapter list found at " + place + " but chapter " + chap + " was not recognised in it. First entry: "
+                        + (list.length() > 0 ? list.opt(0) : "none"));
+            } catch (Exception e) {
+                logger.info("Checked " + place + ": " + e.getMessage());
+            }
+        }
+        return null;
+    }
+
     @Override
     public Document getFirstPage() throws IOException {
         Matcher m = LINK.matcher(url.toExternalForm());
@@ -90,6 +141,13 @@ public class SenmangaRipper extends AbstractHTMLRipper {
         json = fetch(slug, chap);
         if (json == null && chap.contains(".")) {
             json = fetch(slug, chap.substring(0, chap.indexOf('.')));
+        }
+        if (json == null && !chap.contains(".")) {
+            String full = lookUpFullChapter(slug, chap);
+            if (full != null) {
+                logger.info("Chapter " + chap + " is " + full + " on this site");
+                json = fetch(slug, full);
+            }
         }
         if (json == null) {
             logger.error("Could not get the chapter. Open the chapter in your browser, press F12, Network, XHR, "
