@@ -98,7 +98,7 @@ public class DoujivaRipper extends AbstractHTMLRipper {
     }
 
     /** Finds the first JSON array that follows the given key (e.g. "chapters":) and whose items have an id and a number. */
-    static List<Chapter> parseChapters(String text) {
+    public static List<Chapter> parseChapters(String text) {
         String key = "\"chapters\":[";
         int from = 0;
         while (true) {
@@ -156,7 +156,7 @@ public class DoujivaRipper extends AbstractHTMLRipper {
     }
 
     /** Picture addresses of one chapter that appear in the page text, in page order. */
-    static List<String> imagesInText(String text, String slug, int chapter) {
+    public static List<String> imagesInText(String text, String slug, int chapter) {
         Pattern p = Pattern.compile("https://cdn\\.doujiva\\.com/" + Pattern.quote(slug) + "/chapter-" + chapter
                 + "/([0-9]+)\\.(webp|jpe?g|png|gif|avif)");
         Map<Integer, String> byNumber = new java.util.TreeMap<>();
