@@ -73,6 +73,10 @@ public class RulePornRipper extends AbstractSingleFileRipper {
         java.util.Map<String, String> options = new java.util.HashMap<>();
         options.put("prefix", getPrefix(index));
         options.put("referrer", "https://ruleporn.com/");
+        // the address ends in "/?v-acctoken=...", so give the file a proper name and ending ourselves
+        Matcher nm = Pattern.compile("/([^/]+)\\.mp4/?(?:\\?|$)").matcher(url.toExternalForm());
+        options.put("fileName", nm.find() ? nm.group(1) : "video");
+        options.put("extension", "mp4");
         addURLToDownload(url, options);
     }
 }
