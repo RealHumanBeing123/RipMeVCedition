@@ -255,6 +255,12 @@ public class ArtStationRipper extends AbstractJSONRipper {
         String htmlSource;
         ParsedURL parsedURL;
 
+        // New-style project addresses (artstation.com/artwork/ID) need no page at all: the JSON address is derived from the ID.
+        Matcher art = Pattern.compile("^https?://(?:www\\.)?artstation\\.com/artwork/(\\w+)/?(?:[?#].*)?$").matcher(url.toString());
+        if (art.matches()) {
+            return new ParsedURL(URL_TYPE.SINGLE_PROJECT, "https://www.artstation.com/projects/" + art.group(1) + ".json", art.group(1));
+        }
+
         // Load HTML Source of the specified URL
         try {
             // htmlSource = Http.url(url).get().html();
@@ -301,6 +307,13 @@ public class ArtStationRipper extends AbstractJSONRipper {
             parsedURL = new ParsedURL(URL_TYPE.USER_PORTFOLIO,
                     "https://www.artstation.com/users/" + m.group(1) + "/projects.json", m.group(1));
             return parsedURL;
+        }
+
+        // The page gave no hints (or could not be read): a plain artstation.com/NAME address is a user profile.
+        Matcher prof = Pattern.compile("^https?://(?:www\\.)?artstation\\.com/([\\w-]+)/?(?:[?#].*)?$").matcher(url.toString());
+        if (prof.matches() && !prof.group(1).equals("artwork") && !prof.group(1).equals("projects")) {
+            return new ParsedURL(URL_TYPE.USER_PORTFOLIO,
+                    "https://www.artstation.com/users/" + prof.group(1) + "/projects.json", prof.group(1));
         }
 
         // HTML Source of the specified URL doesn't reference a user profile or project

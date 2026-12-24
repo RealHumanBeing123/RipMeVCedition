@@ -18,7 +18,7 @@ public class BooruRipperTest extends RippersTest {
     public void testRip() throws IOException, URISyntaxException {
         List<URL> passURLs = new ArrayList<>();
         passURLs.add(new URI("https://xbooru.com/index.php?page=post&s=list&tags=furry").toURL());
-        passURLs.add(new URI("https://gelbooru.com/index.php?page=post&s=list&tags=animal_ears").toURL());
+        // gelbooru.com has its own ripper (GelbooruRipper) and its own test
 
         for (URL url : passURLs) {
             BooruRipper ripper = new BooruRipper(url);
@@ -29,36 +29,27 @@ public class BooruRipperTest extends RippersTest {
     @Test
     public void testGetGID() throws IOException, URISyntaxException {
         URL xbooruUrl = new URI("https://xbooru.com/index.php?page=post&s=list&tags=furry").toURL();
-        URL gelbooruUrl = new URI("https://gelbooru.com/index.php?page=post&s=list&tags=animal_ears").toURL();
 
         BooruRipper xbooruRipper = new BooruRipper(xbooruUrl);
-        BooruRipper gelbooruRipper = new BooruRipper(gelbooruUrl);
 
         Assertions.assertEquals("furry", xbooruRipper.getGID(xbooruUrl));
-        Assertions.assertEquals("animal_ears", gelbooruRipper.getGID(gelbooruUrl));
     }
 
     @Test
     public void testGetDomain() throws IOException, URISyntaxException {
         URL xbooruUrl = new URI("https://xbooru.com/index.php?page=post&s=list&tags=furry").toURL();
-        URL gelbooruUrl = new URI("https://gelbooru.com/index.php?page=post&s=list&tags=animal_ears").toURL();
 
         BooruRipper xbooruRipper = new BooruRipper(xbooruUrl);
-        BooruRipper gelbooruRipper = new BooruRipper(gelbooruUrl);
 
         Assertions.assertEquals("xbooru.com", xbooruRipper.getDomain());
-        Assertions.assertEquals("gelbooru.com", gelbooruRipper.getDomain());
     }
 
     @Test
     public void testGetHost() throws IOException, URISyntaxException {
         URL xbooruUrl = new URI("https://xbooru.com/index.php?page=post&s=list&tags=furry").toURL();
-        URL gelbooruUrl = new URI("https://gelbooru.com/index.php?page=post&s=list&tags=animal_ears").toURL();
 
         BooruRipper xbooruRipper = new BooruRipper(xbooruUrl);
-        BooruRipper gelbooruRipper = new BooruRipper(gelbooruUrl);
 
         Assertions.assertEquals("xbooru", xbooruRipper.getHost());
-        Assertions.assertEquals("gelbooru", gelbooruRipper.getHost());
     }
 }

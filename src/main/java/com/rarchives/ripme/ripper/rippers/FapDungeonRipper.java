@@ -112,9 +112,22 @@ public class FapDungeonRipper extends AbstractHTMLRipper {
             Elements pictures = content.select("img");
             for (Element e : pictures) {
                 String imageSrc = e.attr("src"); // fallback on <img src="..."> value
-                String imageSourceSet = e.attr("srcset"); // get the largest resolution from this srcset
+                if (imageSrc.startsWith("data:") || imageSrc.isEmpty()) { // lazy-loading placeholder: the real address is in a data- attribute
+                    for (String k : new String[] {"data-src", "data-lazy-src", "data-original"}) {
+                        if (!e.attr(k).isEmpty()) {
+                            imageSrc = e.attr(k);
+                            break;
+                        }
+                    }
+                }
+                if (imageSrc.startsWith("data:")) {
+                    continue;
+                }
+                String imageSourceSet = e.attr("srcset").isEmpty() ? e.attr("data-srcset") : e.attr("srcset"); // largest resolution from this srcset
                 String imageUrl = returnLargestImgUrlFromSrcAndSrcset(imageSrc, imageSourceSet);
-                results.add(imageUrl);
+                if (imageUrl != null && !imageUrl.startsWith("data:") && !imageUrl.isEmpty()) {
+                    results.add(imageUrl);
+                }
             }
 
             // Debug this selector on the page itself in Dev Tools with
