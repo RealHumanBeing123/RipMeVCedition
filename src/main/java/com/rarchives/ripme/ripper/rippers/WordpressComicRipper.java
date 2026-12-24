@@ -377,8 +377,17 @@ public class WordpressComicRipper extends AbstractHTMLRipper {
         // freeadultcomix gets it own if because it needs to add http://freeadultcomix.com to the start of each link
         // TODO review the above comment which no longer applies -- see if there's a refactoring we should do here.
         if (url.toExternalForm().contains("freeadultcomix.com")) {
-            for (Element elem : doc.select("div.post-texto > p > noscript > img[class*=aligncenter]")) {
-                result.add(elem.attr("src"));
+            // current layout: a justified gallery where every figure links to the full-size picture
+            for (Element elem : doc.select("figure.dgwt-jg-item > a[href]")) {
+                String href = elem.absUrl("href");
+                if (!href.isEmpty() && !result.contains(href)) {
+                    result.add(href);
+                }
+            }
+            if (result.isEmpty()) {
+                for (Element elem : doc.select("div.post-texto > p > noscript > img[class*=aligncenter]")) {
+                    result.add(elem.attr("src"));
+                }
             }
         } else if (url.toExternalForm().contains("comics-xxx.com")) {
             for (Element elem : doc.select("div.single-post > center > p > img")) {

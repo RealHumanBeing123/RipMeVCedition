@@ -145,6 +145,10 @@ public class PichunterRipper extends AbstractHTMLRipper {
                 logger.warn("Could not load gallery " + gallery, e);
             }
         }
+        if (galleries.isEmpty()) {
+            // creator pages hold their pictures directly: each thumbnail links to the full-size file
+            result.addAll(picturesOfGallery(doc));
+        }
         if (result.isEmpty()) {
             logger.warn("Pichunter: no galleries or pictures recognised on " + doc.location());
         }

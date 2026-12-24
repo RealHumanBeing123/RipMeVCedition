@@ -43,12 +43,36 @@ public class RulePornRipper extends AbstractSingleFileRipper {
     @Override
     public List<String> getURLsFromPage(Document doc) {
         List<String> result = new ArrayList<>();
-        result.add(doc.select("source[type=video/mp4]").attr("src"));
+        // current layout: the player's settings list the files, e.g. video_url (480p), video_alt_url (720p)
+        String html = doc.html();
+        String best = null;
+        int bestQuality = -1;
+        Matcher m = Pattern.compile("(video_url|video_alt_url\\d*)\\s*:\\s*'(https?://[^']+)'").matcher(html);
+        while (m.find()) {
+            String key = m.group(1);
+            Matcher q = Pattern.compile(key + "_text\\s*:\\s*'(\\d+)p?'").matcher(html);
+            int quality = q.find() ? Integer.parseInt(q.group(1)) : 0;
+            if (quality >= bestQuality) {
+                bestQuality = quality;
+                best = m.group(2);
+            }
+        }
+        if (best != null) {
+            result.add(best);
+            return result;
+        }
+        String old = doc.select("source[type=video/mp4]").attr("src");
+        if (!old.isEmpty()) {
+            result.add(old);
+        }
         return result;
     }
 
     @Override
     public void downloadURL(URL url, int index) {
-        addURLToDownload(url, getPrefix(index));
+        java.util.Map<String, String> options = new java.util.HashMap<>();
+        options.put("prefix", getPrefix(index));
+        options.put("referrer", "https://ruleporn.com/");
+        addURLToDownload(url, options);
     }
 }
